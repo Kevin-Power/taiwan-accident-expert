@@ -34,6 +34,10 @@ const CONDITION_TOGGLES: { key: keyof Pick<SceneData, 'hasTrafficSignal' | 'hasS
 
 export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceProps) {
   const [evidence, setEvidence] = useState<Record<string, StoredEvidence[]>>({});
+  const [injuryConsent, setInjuryConsent] = useState(false);
+  const [consentOpen, setConsentOpen] = useState(false);
+  const [skipRequired, setSkipRequired] = useState(false);
+  const [showSkipConfirm, setShowSkipConfirm] = useState(false);
 
   const checklist = useMemo(() => {
     return generateEvidenceChecklist({
@@ -110,15 +114,30 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
 
   const totalItems = checklist.items.length;
   const capturedCount = checklist.items.filter(item => (evidence[item.id] || []).length > 0).length;
+  const missingRequired = checklist.items.filter(
+    item => item.required && (evidence[item.id] || []).length === 0,
+  );
+
+  function handleNext() {
+    if (missingRequired.length > 0 && !skipRequired) {
+      setShowSkipConfirm(true);
+      return;
+    }
+    onNext();
+  }
 
   return (
     <StepWizard
       currentStep={4}
       totalSteps={6}
       stepTitle="蒐證拍攝"
-      onNext={onNext}
+      onNext={handleNext}
       onBack={onBack}
-      nextLabel={`已拍 ${capturedCount}/${totalItems} 項，下一步`}
+      nextLabel={
+        missingRequired.length > 0 && !skipRequired
+          ? `必拍尚缺 ${missingRequired.length} 項`
+          : `已拍 ${capturedCount}/${totalItems} 項，下一步`
+      }
     >
       <div className="space-y-6">
         {/* Condition toggles */}
@@ -248,20 +267,29 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
                   </div>
                 )}
 
-                {/* Capture button — hidden file input */}
-                <label className="block w-full">
-                  <input
-                    type="file"
-                    accept="image/*,video/*"
-                    capture="environment"
-                    multiple
-                    className="hidden"
-                    onChange={(e) => handleCapture(e, bucket)}
-                  />
-                  <span className="block w-full text-center py-2 px-4 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 font-medium cursor-pointer transition-colors">
-                    📷 拍照 / 選擇檔案
-                  </span>
-                </label>
+                {item.category === 'injury' && !injuryConsent ? (
+                  <button
+                    type="button"
+                    onClick={() => setConsentOpen(true)}
+                    className="block w-full text-center py-2 px-4 rounded-lg bg-amber-200 text-amber-950 font-medium"
+                  >
+                    先確認傷勢照片同意
+                  </button>
+                ) : (
+                  <label className="block w-full">
+                    <input
+                      type="file"
+                      accept="image/*,video/*"
+                      capture="environment"
+                      multiple
+                      className="hidden"
+                      onChange={(e) => handleCapture(e, bucket)}
+                    />
+                    <span className="block w-full text-center py-2 px-4 rounded-lg bg-amber-300 hover:bg-amber-200 text-zinc-950 font-medium cursor-pointer transition-colors">
+                      📷 拍照 / 選擇檔案
+                    </span>
+                  </label>
+                )}
               </div>
             );
           })}
@@ -284,6 +312,70 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
             <LawReferenceBadge key={i} reference={ref} />
           ))}
         </div>
+
+        {showSkipConfirm && missingRequired.length > 0 && (
+          <Alert className="border-amber-400 bg-amber-950/60">
+            <AlertDescription className="text-amber-100 space-y-3">
+              <p className="font-bold text-lg">還有必拍項目未完成</p>
+              <ul className="list-disc pl-5 text-base space-y-1">
+                {missingRequired.map((item) => (
+                  <li key={item.id}>{item.description}</li>
+                ))}
+              </ul>
+              <p className="text-sm">現場情況緊急可以稍後補拍，但之後申請現場圖、保險與鑑定都會比較不利。</p>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  className="h-12 rounded-xl bg-amber-300 text-zinc-950 font-semibold"
+                  onClick={() => {
+                    setSkipRequired(true);
+                    setShowSkipConfirm(false);
+                    onNext();
+                  }}
+                >
+                  稍後補拍，先繼續
+                </button>
+                <button
+                  type="button"
+                  className="h-12 rounded-xl border border-amber-300 text-amber-100"
+                  onClick={() => setShowSkipConfirm(false)}
+                >
+                  留下繼續拍
+                </button>
+              </div>
+            </AlertDescription>
+          </Alert>
+        )}
+
+        {consentOpen && (
+          <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/70 p-5">
+            <div className="w-full max-w-md rounded-2xl bg-zinc-950 border border-amber-300 p-5 space-y-4 text-amber-50">
+              <h3 className="text-xl font-bold">傷勢照片需當事人同意</h3>
+              <p className="text-base leading-relaxed">
+                傷勢影像屬個資法第 6 條之病歷／健康資料。拍攝前應取得當事人明示同意，僅用於本案保險、鑑定或警方調查，勿公開分享。
+              </p>
+              <div className="flex flex-col gap-2">
+                <button
+                  type="button"
+                  className="h-12 rounded-xl bg-amber-300 text-zinc-950 font-semibold"
+                  onClick={() => {
+                    setInjuryConsent(true);
+                    setConsentOpen(false);
+                  }}
+                >
+                  已取得同意，開始拍攝
+                </button>
+                <button
+                  type="button"
+                  className="h-12 rounded-xl border border-amber-300"
+                  onClick={() => setConsentOpen(false)}
+                >
+                  先不拍傷勢
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </StepWizard>
   );

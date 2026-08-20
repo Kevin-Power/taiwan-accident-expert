@@ -179,7 +179,7 @@ export function StepComplete({ data }: StepCompleteProps) {
   }, [data, triageResult]);
 
   return (
-    <div className="flex flex-col min-h-[100dvh] bg-background">
+    <div className="scene-outdoor dark flex flex-col min-h-[100dvh] bg-background text-foreground">
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-lg mx-auto w-full px-5 py-8 space-y-6">
         {/* Save status alert */}

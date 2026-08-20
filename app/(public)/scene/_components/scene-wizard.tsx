@@ -68,7 +68,7 @@ export function SceneWizard() {
 
   if (!mounted) {
     return (
-      <div className="flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background">
+      <div className="scene-outdoor dark flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background text-foreground">
         <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
         <p className="text-base text-muted-foreground">載入現場指引...</p>
       </div>

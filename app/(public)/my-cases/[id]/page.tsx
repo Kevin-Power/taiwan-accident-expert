@@ -18,6 +18,13 @@ import { findMatchingScenarios } from '@/lib/rules-engine/scenarios';
 import { listAvailableTemplates } from '@/lib/templates/availability';
 import { isGeneratorAvailable } from '@/lib/templates/generators';
 import { caseToSessionPayload } from '@/lib/cases/session-payload';
+import {
+  getCompletedReminders,
+  isReminderCompleted,
+  setReminderCompleted,
+  type ReminderProgressMap,
+} from '@/lib/cases/reminder-progress';
+import { buildCasePackZip, downloadBlob } from '@/lib/export/case-pack';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -39,6 +46,9 @@ export default function GuestCaseDetailPage({ params }: Props) {
   const [caseData, setCaseData] = useState<CaseRecord | null>(null);
   const [loading, setLoading] = useState(true);
   const [evidence, setEvidence] = useState<StoredEvidence[]>([]);
+  const [completedReminders, setCompletedReminders] = useState<ReminderProgressMap>({});
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   useEffect(() => {
     async function load() {
@@ -49,6 +59,7 @@ export default function GuestCaseDetailPage({ params }: Props) {
       // CaseRecord stores parties/witnesses nested, but the document page
       // expects flat fields (otherPartyName, witnessName, etc.) — normalize here.
       if (result) {
+        setCompletedReminders(getCompletedReminders(result.id));
         try {
           sessionStorage.setItem(
             'accident_expert_scene_data',
@@ -112,7 +123,7 @@ export default function GuestCaseDetailPage({ params }: Props) {
     return (
       <div className="flex flex-col min-h-screen">
         <header className="border-b px-4 py-3">
-          <a href="/" className="text-xl font-bold hover:text-primary">台灣車禍事故處理專家</a>
+          <Link href="/" className="text-xl font-bold hover:text-primary">台灣車禍事故處理專家</Link>
         </header>
         <main className="flex-1 flex flex-col items-center justify-center px-5 gap-4">
           <div className="text-5xl">😕</div>
@@ -129,8 +140,8 @@ export default function GuestCaseDetailPage({ params }: Props) {
     <div className="flex flex-col min-h-[100dvh]">
       <header className="border-b px-4 py-3">
         <div className="max-w-lg mx-auto flex items-center justify-between">
-          <a href="/my-cases" className="text-base text-muted-foreground hover:text-foreground">← 案件列表</a>
-          <a href="/" className="text-base font-bold hover:text-primary">車禍專家</a>
+          <Link href="/my-cases" className="text-base text-muted-foreground hover:text-foreground">← 案件列表</Link>
+          <Link href="/" className="text-base font-bold hover:text-primary">車禍專家</Link>
         </div>
       </header>
 
@@ -178,14 +189,56 @@ export default function GuestCaseDetailPage({ params }: Props) {
             <Card className="shadow-sm rounded-xl">
               <CardContent className="p-5 space-y-3">
                 <h3 className="text-lg font-bold">📅 重要期限</h3>
-                {deadlines.reminders.map((r, i) => (
-                  <div key={i} className="flex items-start gap-3">
-                    <CountdownBadge daysRemaining={r.daysRemaining} />
-                    <span className="text-base text-muted-foreground flex-1">{r.description}</span>
-                  </div>
-                ))}
+                <p className="text-sm text-muted-foreground">勾選後只記在此瀏覽器，方便你追進度。</p>
+                {deadlines.reminders.map((r) => {
+                  const done = isReminderCompleted(completedReminders, r.type);
+                  return (
+                    <label key={r.type} className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1 h-5 w-5"
+                        checked={done}
+                        onChange={(e) => {
+                          setCompletedReminders(
+                            setReminderCompleted(caseData.id, r.type, e.target.checked),
+                          );
+                        }}
+                      />
+                      <CountdownBadge daysRemaining={r.daysRemaining} />
+                      <span className={`text-base flex-1 ${done ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                        {r.description}
+                      </span>
+                    </label>
+                  );
+                })}
               </CardContent>
             </Card>
+          )}
+
+          <Button
+            className="w-full h-14 text-lg font-semibold rounded-xl"
+            disabled={exporting}
+            onClick={async () => {
+              setExportError(null);
+              setExporting(true);
+              try {
+                const zip = await buildCasePackZip({
+                  caseRecord: caseData,
+                  evidence,
+                  completedReminders,
+                });
+                downloadBlob(zip, `${caseData.id}-案件包.zip`);
+              } catch (e) {
+                setExportError(e instanceof Error ? e.message : '匯出失敗');
+              } finally {
+                setExporting(false);
+              }
+            }}
+          >
+            {exporting ? '打包中…' : '📦 匯出案件包（本機 ZIP）'}
+          </Button>
+          {exportError && (
+            <p className="text-sm text-red-700">{exportError}</p>
           )}
 
           {/* Evidence photos */}

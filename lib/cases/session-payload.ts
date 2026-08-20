@@ -5,6 +5,7 @@
 
 import type { CaseRecord } from './types';
 import type { CollisionType } from '@/lib/rules-engine/types';
+import type { GeneratorInput } from '@/lib/templates/generators';
 
 export interface SceneSessionPayload {
   caseId: string;
@@ -80,5 +81,37 @@ export function caseToSessionPayload(record: CaseRecord): SceneSessionPayload {
     witnessName: witness?.name,
     witnessPhone: witness?.phone,
     escalateToHuman: triage.escalateToHuman,
+  };
+}
+
+export function sessionPayloadToGeneratorInput(payload: SceneSessionPayload): GeneratorInput {
+  return {
+    caseId: payload.caseId,
+    accidentDate: payload.accidentDate ? new Date(payload.accidentDate) : new Date(),
+    roadType: payload.roadType ?? undefined,
+    speedLimit: payload.speedLimit ?? undefined,
+    weather: payload.weather ?? undefined,
+    hasDeaths: payload.hasDeaths,
+    hasInjuries: payload.hasInjuries,
+    hasFire: payload.hasFire,
+    hasHazmat: payload.hasHazmat,
+    suspectedDUI: payload.suspectedDUI,
+    suspectedHitAndRun: payload.suspectedHitAndRun,
+    vehicleCanDrive: payload.vehicleCanDrive,
+    bothPartiesAgreeToMove: payload.bothPartiesAgreeToMove,
+    hasDispute: payload.hasDispute,
+    hasTrafficSignal: payload.hasTrafficSignal,
+    hasSurveillance: payload.hasSurveillance,
+    hasDashcam: payload.hasDashcam,
+    hasSkidMarks: payload.hasSkidMarks,
+    vehicleTypes: payload.vehicleTypes,
+    otherPartyName: payload.otherPartyName,
+    otherPartyPlate: payload.otherPartyPlate,
+    otherPartyPhone: payload.otherPartyPhone,
+    otherPartyInsurance: payload.otherPartyInsurance,
+    witnessName: payload.witnessName,
+    witnessPhone: payload.witnessPhone,
+    locationText: payload.locationText ?? undefined,
+    escalateToHuman: payload.escalateToHuman,
   };
 }
