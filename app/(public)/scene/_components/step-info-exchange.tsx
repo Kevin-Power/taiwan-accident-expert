@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { StepWizard } from '@/components/shared/step-wizard';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -23,6 +23,15 @@ export function StepInfoExchange({ data, updateData, onNext, onBack }: StepInfoE
   const [locateError, setLocateError] = useState<string>('');
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
 
+  useEffect(() => {
+    if (data.accidentDate) return;
+    const now = new Date();
+    const local = new Date(now.getTime() - now.getTimezoneOffset() * 60000)
+      .toISOString()
+      .slice(0, 16);
+    updateData({ accidentDate: local });
+  }, [data.accidentDate, updateData]);
+
   const handleGetCoords = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
       setLocateState('error');
@@ -38,8 +47,11 @@ export function StepInfoExchange({ data, updateData, onNext, onBack }: StepInfoE
         const lat = pos.coords.latitude;
         const lng = pos.coords.longitude;
         setCoords({ lat, lng });
-        // Save raw coords as the location text initially
-        updateData({ locationText: `經緯度：${lat.toFixed(6)}, ${lng.toFixed(6)}` });
+        updateData({
+          locationLat: lat,
+          locationLng: lng,
+          locationText: `經緯度：${lat.toFixed(6)}, ${lng.toFixed(6)}`,
+        });
         setLocateState('got_coords');
       },
       (err) => {
@@ -76,7 +88,9 @@ export function StepInfoExchange({ data, updateData, onNext, onBack }: StepInfoE
     }
   };
 
-  const isLocating = locateState === 'requesting' || locateState === 'resolving';
+  const locationReady = !!(data.locationText && data.locationText.trim());
+  const policeAnswered = data.policeArrived === true || data.policeArrived === false;
+  const canFinish = locationReady && policeAnswered;
 
   return (
     <StepWizard
@@ -85,7 +99,14 @@ export function StepInfoExchange({ data, updateData, onNext, onBack }: StepInfoE
       stepTitle="📝 資訊交換"
       onNext={onNext}
       onBack={onBack}
-      nextLabel="完成，建立案件"
+      nextDisabled={!canFinish}
+      nextLabel={
+        !locationReady
+          ? '請填寫事故地點'
+          : !policeAnswered
+            ? '請確認警方是否到場'
+            : '完成，建立案件'
+      }
     >
       <div className="space-y-6">
         {/* Tip */}

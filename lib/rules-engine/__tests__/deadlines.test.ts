@@ -90,6 +90,14 @@ describe('calculateDeadlines', () => {
     expect(sevenDay!.daysRemaining).toBeLessThan(0);
   });
 
+  it('includes registration form reminder when police arrived', () => {
+    const result = calculateDeadlines({
+      accidentDate: new Date('2026-04-09T08:00:00+08:00'),
+      severity: 'A3_property_only', policeArrived: true,
+    });
+    expect(result.reminders.find(r => r.type === 'registration_form')).toBeDefined();
+  });
+
   it('skips 7d and 30d reminders when police did not arrive', () => {
     const result = calculateDeadlines({
       accidentDate: new Date('2026-04-09T08:00:00+08:00'),

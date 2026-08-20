@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DisclaimerFooter } from '@/components/shared/disclaimer-footer';
+import { ResumeDraftBanner } from './_components/resume-draft-banner';
 
 export default function LandingPage() {
   return (
@@ -17,6 +18,8 @@ export default function LandingPage() {
             依據台灣交通法規，一步步引導你完成安全處置、蒐證、申請資料、準備文件。
           </p>
         </div>
+
+        <ResumeDraftBanner />
 
         <Link href="/scene" className="w-full max-w-md">
           <Button size="lg" className="w-full h-20 text-2xl font-extrabold bg-red-600 hover:bg-red-700 shadow-lg shadow-red-600/30 rounded-xl">

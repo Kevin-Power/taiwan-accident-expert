@@ -44,6 +44,8 @@ export type EvidenceCategory =
 
 export type VehicleType = 'car' | 'motorcycle' | 'bicycle' | 'pedestrian' | 'truck' | 'bus' | 'other';
 
+export type CollisionType = 'rear_end' | 'sideswipe' | 'intersection' | 'other';
+
 export type ReminderType =
   | 'registration_form'
   | 'scene_diagram_7d'
@@ -113,6 +115,7 @@ export interface Reminder {
 }
 
 export interface EvidenceItem {
+  id: string;
   category: EvidenceCategory;
   description: string;
   priority: number;
@@ -121,3 +124,19 @@ export interface EvidenceItem {
 }
 
 export type VehicleMoveDecision = 'must_move' | 'may_move' | 'must_not_move' | 'wait_for_tow';
+
+export interface ScenarioMatchInput {
+  severity: string;
+  roadType?: RoadType;
+  speedLimit?: number;
+  hasInjuries: boolean;
+  hasDeaths: boolean;
+  vehicleCanDrive: boolean;
+  suspectedHitAndRun: boolean;
+  suspectedDUI: boolean;
+  hasDispute: boolean;
+  bothPartiesAgreeToMove?: boolean;
+  hasTrafficSignal?: boolean;
+  vehicleTypes: string[];
+  collisionType?: CollisionType;
+}

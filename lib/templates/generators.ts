@@ -8,6 +8,7 @@
 import type { GeneratedDocument, GeneratedSection } from './types';
 import { DOCUMENT_TEMPLATES } from './all-templates';
 import { LEGAL_DISCLAIMER } from '@/lib/rules-engine/constants';
+import { isSettlementRestrictedTemplate } from './availability';
 
 /**
  * Generator input — all data needed to generate any document.
@@ -48,6 +49,7 @@ export interface GeneratorInput {
   locationText?: string;
   damageDescription?: string;
   injuryDescription?: string;
+  escalateToHuman?: boolean;
 }
 
 // ============================================================================
@@ -1088,10 +1090,25 @@ export function isGeneratorAvailable(templateId: string): boolean {
   return templateId in GENERATORS;
 }
 
+function isEscalated(input: GeneratorInput): boolean {
+  if (input.escalateToHuman != null) return input.escalateToHuman;
+  return !!(
+    input.hasDeaths ||
+    input.hasInjuries ||
+    input.hasFire ||
+    input.hasHazmat ||
+    input.suspectedDUI ||
+    input.suspectedHitAndRun
+  );
+}
+
 export function generateDocument(templateId: string, input: GeneratorInput): GeneratedDocument {
   const generator = GENERATORS[templateId];
   if (!generator) {
     throw new Error(`No generator implemented for template: ${templateId}`);
+  }
+  if (isEscalated(input) && isSettlementRestrictedTemplate(templateId)) {
+    throw new Error('高風險案件不提供調解或和解文件，請諮詢律師或法律扶助基金會（412-8518）。');
   }
   return generator(input);
 }

@@ -44,6 +44,15 @@ export function calculateDeadlines(input: DeadlinesInput): DeadlinesResult {
   if (policeArrived) {
     reminders.push(
       makeReminder(
+        'registration_form',
+        accidentDate,
+        now,
+        '向警察申請道路交通事故當事人登記聯單（現場即可申請）',
+        LAW_ACCIDENT_HANDLING.ART_13_DETAIL,
+      ),
+    );
+    reminders.push(
+      makeReminder(
         'scene_diagram_7d',
         addDays(accidentDate, 7),
         now,

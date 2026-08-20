@@ -124,6 +124,28 @@
   body {
     @apply bg-background text-foreground;
   }
+  .scene-outdoor {
+    --background: #070b14;
+    --foreground: #fff6d8;
+    --card: #121826;
+    --card-foreground: #fff6d8;
+    --popover: #121826;
+    --popover-foreground: #fff6d8;
+    --primary: #ffcc33;
+    --primary-foreground: #1a1000;
+    --secondary: #1f2a3d;
+    --secondary-foreground: #fff6d8;
+    --muted: #1a2233;
+    --muted-foreground: #e7d9a8;
+    --accent: #243047;
+    --accent-foreground: #fff6d8;
+    --destructive: #ff6b4a;
+    --border: #f0d060;
+    --input: #2a3348;
+    --ring: #ffcc33;
+    color-scheme: dark;
+  }
+
   html {
     @apply font-sans;
     font-size: 18px;

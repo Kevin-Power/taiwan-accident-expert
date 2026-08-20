@@ -1,8 +1,10 @@
 'use client';
 
 import { ReactNode } from 'react';
+import Link from 'next/link';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { LEGAL_DISCLAIMER } from '@/lib/rules-engine/constants';
 
 interface StepWizardProps {
   currentStep: number;
@@ -23,13 +25,13 @@ export function StepWizard({
   const progress = ((currentStep) / totalSteps) * 100;
 
   return (
-    <div className="flex flex-col min-h-[100dvh] bg-background">
-      <div className="sticky top-0 z-10 bg-background border-b">
+    <div className="scene-outdoor dark flex flex-col min-h-[100dvh] bg-background text-foreground">
+      <div className="sticky top-0 z-10 bg-background/95 border-b border-border backdrop-blur-sm">
         <div className="max-w-lg mx-auto w-full px-5 py-2">
           <div className="flex items-center justify-between mb-1">
-            <a href="/" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
+            <Link href="/" className="text-sm text-muted-foreground hover:text-foreground flex items-center gap-1">
               ← 首頁
-            </a>
+            </Link>
             <span className="text-base font-medium text-muted-foreground">步驟 {currentStep}/{totalSteps}</span>
             <span className="text-base text-muted-foreground">{stepTitle}</span>
           </div>
@@ -43,7 +45,10 @@ export function StepWizard({
         </div>
       </div>
 
-      <div className="sticky bottom-0 bg-background border-t">
+      <div className="sticky bottom-0 bg-background/95 border-t border-border backdrop-blur-sm">
+        <p className="max-w-lg mx-auto w-full px-5 pt-2 text-[11px] leading-snug text-muted-foreground">
+          {LEGAL_DISCLAIMER.text}
+        </p>
         <div className="max-w-lg mx-auto w-full px-5 py-4 flex gap-3">
           {showBack && currentStep > 1 && onBack && (
             <Button variant="outline" onClick={onBack} className="flex-1 h-14 text-lg">

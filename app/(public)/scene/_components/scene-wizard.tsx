@@ -1,7 +1,8 @@
 'use client';
 
-import { useState, useCallback, useEffect } from 'react';
-import type { RoadType, Weather, VehicleType } from '@/lib/rules-engine/types';
+import { useState, useCallback, useEffect, useSyncExternalStore } from 'react';
+import type { RoadType, Weather, VehicleType, CollisionType } from '@/lib/rules-engine/types';
+import { saveWizardDraft, loadWizardDraft, clearWizardDraft } from '@/lib/cases/wizard-draft';
 import { StepSafety } from './step-safety';
 import { StepInjury } from './step-injury';
 import { StepVehicleMove } from './step-vehicle-move';
@@ -33,8 +34,11 @@ export interface SceneData {
   hasSurveillance: boolean;
   hasDashcam: boolean;
   hasSkidMarks: boolean;
+  collisionType?: CollisionType;
   // Step 5: Info exchange
   locationText?: string;
+  locationLat?: number;
+  locationLng?: number;
   accidentDate?: string;  // ISO datetime (from datetime-local input)
   policeArrived?: boolean;
   policeReportNo?: string;
@@ -55,20 +59,69 @@ const initialData: SceneData = {
   hasTrafficSignal: false, hasSurveillance: false, hasDashcam: false, hasSkidMarks: false,
 };
 
+function subscribe() {
+  return () => {};
+}
+
 export function SceneWizard() {
-  const [step, setStep] = useState(1);
-  const [data, setData] = useState<SceneData>(initialData);
+  const mounted = useSyncExternalStore(subscribe, () => true, () => false);
+
+  if (!mounted) {
+    return (
+      <div className="scene-outdoor dark flex min-h-[100dvh] flex-col items-center justify-center gap-3 bg-background text-foreground">
+        <div className="h-10 w-10 animate-spin rounded-full border-4 border-primary border-t-transparent" />
+        <p className="text-base text-muted-foreground">載入現場指引...</p>
+      </div>
+    );
+  }
+
+  return <SceneWizardReady />;
+}
+
+function SceneWizardReady() {
+  const draft = loadWizardDraft<SceneData>();
+  const [step, setStep] = useState(draft?.step ?? 1);
+  const [data, setData] = useState<SceneData>(
+    draft ? { ...initialData, ...draft.data } : initialData,
+  );
 
   const updateData = useCallback((updates: Partial<SceneData>) => {
     setData(prev => ({ ...prev, ...updates }));
   }, []);
 
   useEffect(() => {
+    if (step >= 6) {
+      clearWizardDraft();
+      return;
+    }
+    saveWizardDraft(step, data);
+  }, [step, data]);
+
+  useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, [step]);
 
-  const next = useCallback(() => setStep(s => Math.min(s + 1, 6)), []);
-  const back = useCallback(() => setStep(s => Math.max(s - 1, 1)), []);
+  const next = useCallback(() => {
+    setStep((s) => {
+      if (s === 2 && data.hasDeaths) {
+        // A1: lock move answers and skip the move-decision questions
+        setData((prev) => ({
+          ...prev,
+          bothPartiesAgreeToMove: false,
+          hasDispute: true,
+        }));
+        return 4;
+      }
+      return Math.min(s + 1, 6);
+    });
+  }, [data.hasDeaths]);
+
+  const back = useCallback(() => {
+    setStep((s) => {
+      if (s === 4 && data.hasDeaths) return 2;
+      return Math.max(s - 1, 1);
+    });
+  }, [data.hasDeaths]);
 
   switch (step) {
     case 1:

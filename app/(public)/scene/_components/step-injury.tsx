@@ -71,6 +71,7 @@ export function StepInjury({ data, updateData, onNext, onBack }: StepInjuryProps
       onNext={onNext}
       onBack={onBack}
       nextDisabled={!hasAnswered || data.vehicleTypes.length === 0}
+      nextLabel={data.hasDeaths ? '進入安全保全流程' : '下一步'}
     >
       <div className="space-y-6">
         {/* Emergency call bar — always visible at the top */}
@@ -267,6 +268,14 @@ export function StepInjury({ data, updateData, onNext, onBack }: StepInjuryProps
               <Alert className="border-purple-500 bg-purple-50 dark:bg-purple-950/20">
                 <AlertDescription className="text-purple-800 dark:text-purple-200">
                   {triageResult.escalateReason}
+                </AlertDescription>
+              </Alert>
+            )}
+
+            {data.hasDeaths && (
+              <Alert className="border-red-600 bg-red-50 dark:bg-red-950/20">
+                <AlertDescription className="text-red-800 dark:text-red-200 text-base font-semibold">
+                  死亡事故現場必須完整保留。下一步將略過移車判斷，只保留安全、蒐證與報警指引，且不會產生調解或和解文件。
                 </AlertDescription>
               </Alert>
             )}

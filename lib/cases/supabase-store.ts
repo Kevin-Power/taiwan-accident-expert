@@ -22,12 +22,22 @@ function isSupabaseConfigured(): boolean {
  * Convert a CaseRecord to a Supabase row (snake_case columns).
  */
 function toRow(record: Partial<CaseRecord>): Record<string, unknown> {
+  // Extra scene answers live in risk_flags JSONB so they survive without a
+  // new SQL migration. Dedicated TS fields stay first-class on CaseRecord.
+  const riskFlags = {
+    ...(record.riskFlags || {}),
+    hasDispute: record.hasDispute ?? record.riskFlags?.hasDispute ?? false,
+    bothPartiesAgreeToMove: record.bothPartiesAgreeToMove ?? record.riskFlags?.bothPartiesAgreeToMove ?? false,
+    vehicleCanDrive: record.vehicleCanDrive ?? record.riskFlags?.vehicleCanDrive ?? false,
+    collisionType: record.collisionType ?? record.riskFlags?.collisionType ?? null,
+  };
+
   return {
     anonymous_id: record.anonymousId,
     user_id: record.userId,
     status: record.status,
     severity: record.severity,
-    risk_flags: record.riskFlags,
+    risk_flags: riskFlags,
     accident_date: record.accidentDate,
     location_text: record.locationText,
     location_lat: record.locationLat,
@@ -79,6 +89,10 @@ function fromRow(row: any): CaseRecord {
     triageResult: row.triage_result,
     canMoveVehicle: row.can_move_vehicle,
     moveVehicleReason: row.move_vehicle_reason,
+    hasDispute: row.risk_flags?.hasDispute ?? null,
+    bothPartiesAgreeToMove: row.risk_flags?.bothPartiesAgreeToMove ?? null,
+    vehicleCanDrive: row.risk_flags?.vehicleCanDrive ?? null,
+    collisionType: row.risk_flags?.collisionType ?? null,
     policeArrived: !!row.police_arrived,
     policeReportNo: row.police_report_no,
     createdAt: row.created_at,

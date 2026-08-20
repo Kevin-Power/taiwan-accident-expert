@@ -1,6 +1,7 @@
 import type { DocumentTemplate } from './types';
+import { LEGAL_DISCLAIMER } from '@/lib/rules-engine/constants';
 
-const DEFAULT_DISCLAIMER = '本文件由系統依據使用者輸入之事實資料自動生成，僅供參考。內容需由使用者自行確認，必要時請諮詢專業律師。';
+const DEFAULT_DISCLAIMER = LEGAL_DISCLAIMER.text;
 
 export const DOCUMENT_TEMPLATES: DocumentTemplate[] = [
   // === 現場類 ===

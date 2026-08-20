@@ -30,20 +30,30 @@ describe('calculateWarningDistance', () => {
     expect(result.decision).toBe('30');
   });
 
-  it('adds extra distance warning for rain', () => {
+  it('adds extra distance for rain', () => {
     const result = calculateWarningDistance({ roadType: 'general', speedLimit: 50, weather: 'rain' });
-    expect(result.decision).toBe('50');
+    expect(result.decision).toBe('70');
+    expect(result.distanceMeters).toBe(70);
+    expect(result.baseDistanceMeters).toBe(50);
     expect(result.warnings.length).toBeGreaterThan(0);
     expect(result.warnings[0]).toContain('增加');
   });
 
-  it('adds extra distance warning for fog', () => {
+  it('adds extra distance for fog', () => {
     const result = calculateWarningDistance({ roadType: 'highway', speedLimit: 110, weather: 'fog' });
+    expect(result.distanceMeters).toBe(140);
     expect(result.warnings.length).toBeGreaterThan(0);
   });
 
-  it('adds extra distance warning for night', () => {
+  it('adds extra distance for night', () => {
     const result = calculateWarningDistance({ roadType: 'general', speedLimit: 60, weather: 'night' });
+    expect(result.distanceMeters).toBe(70);
     expect(result.warnings.length).toBeGreaterThan(0);
+  });
+
+  it('returns 5m for congestion / speed limit <= 10', () => {
+    const result = calculateWarningDistance({ roadType: 'general', speedLimit: 10, weather: 'clear' });
+    expect(result.decision).toBe('5');
+    expect(result.distanceMeters).toBe(5);
   });
 });

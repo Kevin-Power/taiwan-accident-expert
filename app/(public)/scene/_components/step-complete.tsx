@@ -11,8 +11,9 @@ import { Card, CardContent } from '@/components/ui/card';
 import { triageAccident } from '@/lib/rules-engine/triage';
 import { calculateDeadlines } from '@/lib/rules-engine/deadlines';
 import { findMatchingScenarios } from '@/lib/rules-engine/scenarios';
-import { DOCUMENT_TEMPLATES } from '@/lib/templates/all-templates';
+import { listAvailableTemplates } from '@/lib/templates/availability';
 import { isGeneratorAvailable } from '@/lib/templates/generators';
+import { clearWizardDraft } from '@/lib/cases/wizard-draft';
 import { ScenarioGuidanceCard } from '@/components/shared/scenario-guidance-card';
 import { saveCase, isCloudStorageAvailable } from '@/lib/cases/store';
 import { getAnonymousId } from '@/lib/cases/anonymous-id';
@@ -41,8 +42,7 @@ export function StepComplete({ data }: StepCompleteProps) {
 
   // Prefer user-entered accident date; fall back to now
   const accidentDate = data.accidentDate ? new Date(data.accidentDate) : new Date();
-  // Use actual policeArrived; default true for back-compat when unset
-  const policeArrived = data.policeArrived ?? true;
+  const policeArrived = data.policeArrived ?? false;
 
   const deadlinesResult = useMemo(() => {
     return calculateDeadlines({
@@ -56,17 +56,22 @@ export function StepComplete({ data }: StepCompleteProps) {
   const matchedScenarios = useMemo(() => findMatchingScenarios({
     severity: triageResult.severity,
     roadType: data.roadType,
+    speedLimit: data.speedLimit,
     hasInjuries: data.hasInjuries ?? false,
     hasDeaths: data.hasDeaths ?? false,
     vehicleCanDrive: data.vehicleCanDrive ?? false,
     suspectedHitAndRun: data.suspectedHitAndRun,
     suspectedDUI: data.suspectedDUI,
     hasDispute: data.hasDispute ?? false,
+    bothPartiesAgreeToMove: data.bothPartiesAgreeToMove ?? undefined,
+    hasTrafficSignal: data.hasTrafficSignal,
     vehicleTypes: data.vehicleTypes,
+    collisionType: data.collisionType,
   }), [triageResult.severity, data]);
 
-  // Filter to P0 + P1 templates
-  const availableDocuments = DOCUMENT_TEMPLATES.filter(t => t.priority === 'P0' || t.priority === 'P1');
+  const availableDocuments = listAvailableTemplates({
+    escalateToHuman: triageResult.escalateToHuman,
+  });
 
   // Save state: null=saving, {caseId,backend}=done, {error}=failed
   const [saveState, setSaveState] = useState<{ caseId: string; backend: 'supabase' | 'local'; error?: string } | null>(null);
@@ -94,9 +99,17 @@ export function StepComplete({ data }: StepCompleteProps) {
           hasHazmat: data.hasHazmat,
           suspectedDUI: data.suspectedDUI,
           suspectedHitAndRun: data.suspectedHitAndRun,
+          hasMinor: data.hasMinor,
+          hasForeignNational: data.hasForeignNational,
+          hasDispute: data.hasDispute ?? false,
+          bothPartiesAgreeToMove: data.bothPartiesAgreeToMove ?? false,
+          vehicleCanDrive: data.vehicleCanDrive ?? false,
+          collisionType: data.collisionType ?? null,
         },
         accidentDate: accidentDate.toISOString(),
         locationText: data.locationText ?? null,
+        locationLat: data.locationLat ?? null,
+        locationLng: data.locationLng ?? null,
         roadType: data.roadType ?? null,
         speedLimit: data.speedLimit ?? null,
         weather: data.weather ?? null,
@@ -117,15 +130,24 @@ export function StepComplete({ data }: StepCompleteProps) {
         hasSurveillance: data.hasSurveillance,
         hasDashcam: data.hasDashcam,
         hasSkidMarks: data.hasSkidMarks,
+        collisionType: data.collisionType ?? null,
+        hasDispute: data.hasDispute,
+        bothPartiesAgreeToMove: data.bothPartiesAgreeToMove,
+        vehicleCanDrive: data.vehicleCanDrive,
         triageResult,
         canMoveVehicle: !data.hasDeaths && (data.vehicleCanDrive ?? false) && (data.bothPartiesAgreeToMove ?? false) && !(data.hasDispute ?? false),
-        moveVehicleReason: null,
+        moveVehicleReason: data.hasDeaths
+          ? '死亡事故，現場必須完整保留'
+          : data.hasDispute
+            ? '雙方有爭議，不得擅自移車'
+            : null,
         policeArrived,
         policeReportNo: data.policeReportNo ?? null,
       };
 
       const result = await saveCase(newCase);
       if (cancelled) return;
+      clearWizardDraft();
       setSaveState(result);
 
       // Reassign evidence captured during wizard from 'pending' to real case ID
@@ -157,7 +179,7 @@ export function StepComplete({ data }: StepCompleteProps) {
   }, [data, triageResult]);
 
   return (
-    <div className="flex flex-col min-h-[100dvh] bg-background">
+    <div className="scene-outdoor dark flex flex-col min-h-[100dvh] bg-background text-foreground">
       <div className="flex-1 overflow-y-auto">
         <div className="max-w-lg mx-auto w-full px-5 py-8 space-y-6">
         {/* Save status alert */}
@@ -231,6 +253,14 @@ export function StepComplete({ data }: StepCompleteProps) {
               </div>
             </CardContent>
           </Card>
+        )}
+
+        {triageResult.escalateToHuman && (
+          <Alert className="border-amber-500 bg-amber-50 dark:bg-amber-950/20">
+            <AlertDescription className="text-amber-900 dark:text-amber-200 text-base">
+              本案件屬高風險，系統不提供調解陳述或和解檢核文件，請諮詢律師或法律扶助，勿私下簽署和解書。
+            </AlertDescription>
+          </Alert>
         )}
 
         {/* Available documents section */}

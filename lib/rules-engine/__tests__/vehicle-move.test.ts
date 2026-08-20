@@ -68,4 +68,22 @@ describe('determineVehicleMove', () => {
     });
     expect(result.lawReferences.length).toBeGreaterThan(0);
   });
+
+  it('must not move when injury AND dispute even if both claim to agree', () => {
+    const result = determineVehicleMove({
+      hasInjuries: true, hasDeaths: false, vehicleCanDrive: true,
+      bothPartiesAgreeToMove: true, roadType: 'general', hasDispute: true,
+    });
+    expect(result.moveDecision).toBe('must_not_move');
+    expect(result.escalateToHuman).toBe(true);
+    expect(result.escalateReason).toBeDefined();
+  });
+
+  it('must not move when A3 dispute even if both agree to move', () => {
+    const result = determineVehicleMove({
+      hasInjuries: false, hasDeaths: false, vehicleCanDrive: true,
+      bothPartiesAgreeToMove: true, roadType: 'general', hasDispute: true,
+    });
+    expect(result.moveDecision).toBe('must_not_move');
+  });
 });

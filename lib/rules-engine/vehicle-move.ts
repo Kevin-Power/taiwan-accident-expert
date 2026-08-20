@@ -77,16 +77,24 @@ export function determineVehicleMove(input: VehicleMoveInput): VehicleMoveResult
     };
   }
 
-  // --- Branch 3: Dispute present (no injury, but dispute) ---
-  if (hasDispute && !hasInjuries) {
+  // --- Branch 3: Any dispute — keep the scene for police ---
+  // Must run before the "injury + both agree" branch. Claiming both parties
+  // "agree to move" does not override an active liability dispute.
+  if (hasDispute) {
     return {
       moveDecision: 'must_not_move',
       decision: 'must_not_move',
-      explanation: '雙方當事人對事故責任有爭議，現場須保留供警方判斷，不得擅自移動車輛。',
-      riskLevel: 'medium',
-      escalateToHuman: false,
+      explanation: hasInjuries
+        ? '事故有人受傷，且雙方對責任或移車有爭議，現場須完整保留供警方判斷，不得擅自移動車輛。'
+        : '雙方當事人對事故責任有爭議，現場須保留供警方判斷，不得擅自移動車輛。',
+      riskLevel: hasInjuries ? 'high' : 'medium',
+      escalateToHuman: hasInjuries,
+      escalateReason: hasInjuries
+        ? '有人受傷且雙方有爭議，請報警並諮詢法律扶助，勿私下和解或簽署文件。'
+        : undefined,
       lawReferences: baseLawReferences,
       nextSteps: [
+        ...(hasInjuries ? ['優先確認傷者狀況，撥打119緊急救護'] : []),
         ...markAndPhotoSteps,
         '撥打110報警，請警方到場處理及製作筆錄',
         '保持冷靜，不要與對方爭執，等候警方仲裁',
@@ -94,11 +102,12 @@ export function determineVehicleMove(input: VehicleMoveInput): VehicleMoveResult
       ],
       warnings: [
         '有爭議時切勿擅自移動車輛，否則可能喪失現場保全的優勢',
+        '不要在情緒激動時簽署任何文件或承諾和解條件',
       ],
     };
   }
 
-  // --- Branch 4: Injury + both agree to move ---
+  // --- Branch 4: Injury + both agree to move (and no dispute) ---
   if (hasInjuries && bothPartiesAgreeToMove) {
     return {
       moveDecision: 'may_move',

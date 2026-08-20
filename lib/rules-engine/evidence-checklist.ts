@@ -19,6 +19,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
   // Base items — always included (priority 1–5)
   const items: EvidenceItem[] = [
     {
+      id: 'scene_overview',
       category: 'scene_overview',
       description: '事故現場全景照片',
       priority: 1,
@@ -26,6 +27,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
       required: true,
     },
     {
+      id: 'collision_point',
       category: 'collision_point',
       description: '碰撞點特寫照片',
       priority: 2,
@@ -33,6 +35,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
       required: true,
     },
     {
+      id: 'debris',
       category: 'debris',
       description: '散落物與地面痕跡',
       priority: 3,
@@ -40,6 +43,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
       required: true,
     },
     {
+      id: 'plate',
       category: 'plate',
       description: '各車牌照清楚拍攝',
       priority: 4,
@@ -47,6 +51,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
       required: true,
     },
     {
+      id: 'vehicle_damage',
       category: 'vehicle_damage',
       description: '車輛損壞情況照片',
       priority: 5,
@@ -58,6 +63,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
   // Conditional items — priority 6 onwards
   if (hasTrafficSignal) {
     items.push({
+      id: 'signal',
       category: 'signal',
       description: '交通號誌狀態拍攝',
       priority: 6,
@@ -68,6 +74,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
 
   if (hasSurveillance) {
     items.push({
+      id: 'surveillance',
       category: 'surveillance',
       description: '周邊監視器位置記錄',
       priority: 7,
@@ -78,6 +85,7 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
 
   if (hasSkidMarks) {
     items.push({
+      id: 'skid_marks',
       category: 'skid_marks',
       description: '煞車痕跡拍攝與量測',
       priority: 8,
@@ -88,11 +96,45 @@ export function generateEvidenceChecklist(input: EvidenceChecklistInput): Eviden
 
   if (hasInjuries) {
     items.push({
+      id: 'injury',
       category: 'injury',
       description: '傷者傷勢照片（需取得同意）',
       priority: 9,
       tips: '拍攝傷勢前應取得當事人同意，注意個人資料保護。傷勢照片應於就醫前後均留存，以利後續求償。',
       required: false,
+    });
+  }
+
+  if (weather === 'rain') {
+    items.push({
+      id: 'rain_water',
+      category: 'other',
+      description: '路面積水與濕滑狀況',
+      priority: 10,
+      tips: '拍攝積水範圍、排水口、路面反光與輪胎水痕，有助判斷能見度與制動距離。',
+      required: false,
+    });
+  }
+
+  if (isNight) {
+    items.push({
+      id: 'night_lighting',
+      category: 'other',
+      description: '路燈與現場照明狀況',
+      priority: 11,
+      tips: '拍攝路燈是否開啟、照明死角與車輛燈光，並開啟閃光燈或手電筒補光。',
+      required: false,
+    });
+  }
+
+  if (hasDashcam) {
+    items.push({
+      id: 'dashcam_backup',
+      category: 'other',
+      description: '行車記錄器原始檔備份',
+      priority: 12,
+      tips: '立即把原始影片拷到手機或雲端，不要只留在記憶卡；覆蓋週期通常只有數小時到數天。',
+      required: true,
     });
   }
 
