@@ -2,7 +2,7 @@
  * Case record types — shared between storage backends.
  */
 
-import type { RoadType, Weather, VehicleType, Severity } from '@/lib/rules-engine/types';
+import type { RoadType, Weather, VehicleType, Severity, CollisionType } from '@/lib/rules-engine/types';
 
 /**
  * Serializable case payload. Matches the shape of Supabase `cases` table
@@ -14,7 +14,7 @@ export interface CaseRecord {
   userId?: string | null;
   status: 'on_scene' | 'post_scene' | 'data_request' | 'appraisal' | 'mediation' | 'closed';
   severity: Severity;
-  riskFlags: Record<string, boolean>;
+  riskFlags: Record<string, boolean | string | null>;
 
   // Accident basics
   accidentDate: string; // ISO timestamp
@@ -42,6 +42,12 @@ export interface CaseRecord {
   hasSurveillance: boolean;
   hasDashcam: boolean;
   hasSkidMarks: boolean;
+  collisionType?: CollisionType | null;
+
+  // Vehicle-move answers (must persist — derived canMoveVehicle is not enough)
+  hasDispute?: boolean | null;
+  bothPartiesAgreeToMove?: boolean | null;
+  vehicleCanDrive?: boolean | null;
 
   // Triage results
   triageResult?: unknown | null;

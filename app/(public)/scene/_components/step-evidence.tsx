@@ -8,7 +8,15 @@ import { Card, CardContent } from '@/components/ui/card';
 import { generateEvidenceChecklist } from '@/lib/rules-engine/evidence-checklist';
 import { findMatchingScenarios } from '@/lib/rules-engine/scenarios';
 import { saveEvidence, listEvidenceByCase, deleteEvidence, type StoredEvidence } from '@/lib/evidence/storage';
+import type { CollisionType } from '@/lib/rules-engine/types';
 import type { SceneData } from './scene-wizard';
+
+const COLLISION_TYPES: { value: CollisionType; label: string }[] = [
+  { value: 'rear_end', label: '追撞' },
+  { value: 'sideswipe', label: '變換車道擦撞' },
+  { value: 'intersection', label: '路口碰撞' },
+  { value: 'other', label: '其他 / 不確定' },
+];
 
 interface StepEvidenceProps {
   data: SceneData;
@@ -44,13 +52,17 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
   const matchedScenarios = useMemo(() => findMatchingScenarios({
     severity: data.hasDeaths ? 'A1_fatal' : data.hasInjuries ? 'A2_injury' : 'A3_property_only',
     roadType: data.roadType,
+    speedLimit: data.speedLimit,
     hasInjuries: data.hasInjuries ?? false,
     hasDeaths: data.hasDeaths ?? false,
     vehicleCanDrive: data.vehicleCanDrive ?? false,
     suspectedHitAndRun: data.suspectedHitAndRun,
     suspectedDUI: data.suspectedDUI,
     hasDispute: data.hasDispute ?? false,
+    bothPartiesAgreeToMove: data.bothPartiesAgreeToMove ?? undefined,
+    hasTrafficSignal: data.hasTrafficSignal,
     vehicleTypes: data.vehicleTypes,
+    collisionType: data.collisionType,
   }), [data]);
 
   // Collect all unique evidence focus tips from matched scenarios
@@ -97,7 +109,7 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
   };
 
   const totalItems = checklist.items.length;
-  const capturedCount = checklist.items.filter(item => (evidence[item.category] || []).length > 0).length;
+  const capturedCount = checklist.items.filter(item => (evidence[item.id] || []).length > 0).length;
 
   return (
     <StepWizard
@@ -113,6 +125,25 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
         <Card className="shadow-sm rounded-xl">
           <CardContent className="pt-4">
             <h2 className="font-semibold text-xl mb-3">現場條件</h2>
+            <div className="space-y-2 mb-4">
+              <p className="text-sm text-muted-foreground">事故型態（影響蒐證重點）</p>
+              <div className="grid grid-cols-2 gap-2">
+                {COLLISION_TYPES.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => updateData({ collisionType: opt.value })}
+                    className={`rounded-lg border-2 p-3 text-base font-medium transition-all ${
+                      data.collisionType === opt.value
+                        ? 'border-primary bg-primary/10'
+                        : 'border-muted hover:border-primary/40'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
             <div className="space-y-2">
               {CONDITION_TOGGLES.map(item => (
                 <label key={item.key} className="flex items-center gap-3 cursor-pointer py-1">
@@ -157,10 +188,11 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
         <div className="space-y-3">
           <h2 className="font-semibold text-2xl font-bold">蒐證清單</h2>
           {checklist.items.map(item => {
-            const hasEvidence = (evidence[item.category] || []).length > 0;
+            const bucket = item.id;
+            const hasEvidence = (evidence[bucket] || []).length > 0;
             return (
               <div
-                key={item.category}
+                key={item.id}
                 className={`rounded-xl border-2 p-4 transition-all ${
                   hasEvidence
                     ? 'border-green-500 bg-green-50 dark:bg-green-950/30'
@@ -187,9 +219,9 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
                 </div>
 
                 {/* Captured thumbnails */}
-                {(evidence[item.category] || []).length > 0 && (
+                {(evidence[bucket] || []).length > 0 && (
                   <div className="grid grid-cols-3 gap-2 mb-3">
-                    {evidence[item.category].map(ev => (
+                    {evidence[bucket].map(ev => (
                       <div key={ev.id} className="relative aspect-square">
                         {ev.type === 'photo' ? (
                           // eslint-disable-next-line @next/next/no-img-element
@@ -206,7 +238,7 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
                         )}
                         <button
                           type="button"
-                          onClick={() => handleDelete(ev.id, item.category)}
+                          onClick={() => handleDelete(ev.id, bucket)}
                           className="absolute top-1 right-1 h-6 w-6 bg-red-600 text-white rounded-full text-xs flex items-center justify-center"
                         >
                           ✕
@@ -224,7 +256,7 @@ export function StepEvidence({ data, updateData, onNext, onBack }: StepEvidenceP
                     capture="environment"
                     multiple
                     className="hidden"
-                    onChange={(e) => handleCapture(e, item.category)}
+                    onChange={(e) => handleCapture(e, bucket)}
                   />
                   <span className="block w-full text-center py-2 px-4 rounded-lg bg-blue-100 hover:bg-blue-200 text-blue-700 font-medium cursor-pointer transition-colors">
                     📷 拍照 / 選擇檔案

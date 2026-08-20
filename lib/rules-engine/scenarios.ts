@@ -1,4 +1,4 @@
-import type { RoadType, EvidenceCategory, LawReference } from './types';
+import type { EvidenceCategory, LawReference, ScenarioMatchInput } from './types';
 import { LAW_ACCIDENT_HANDLING, LAW_TRAFFIC_PENALTY } from './constants';
 
 // === Scenario Types ===
@@ -370,60 +370,69 @@ export const SCENARIOS: ScenarioGuidance[] = [
   },
 ];
 
+function scenarioById(id: string): ScenarioGuidance | undefined {
+  return SCENARIOS.find(s => s.id === id);
+}
+
 /**
- * Find matching scenarios based on accident characteristics
+ * Find matching scenarios based on accident characteristics.
+ * Collision-type playbooks (追撞 / 變換車道 / 路口) only appear when the
+ * user actually selected that type or when a traffic signal is present.
  */
-export function findMatchingScenarios(input: {
-  severity: string;
-  roadType?: RoadType;
-  hasInjuries: boolean;
-  hasDeaths: boolean;
-  vehicleCanDrive: boolean;
-  suspectedHitAndRun: boolean;
-  suspectedDUI: boolean;
-  hasDispute: boolean;
-  vehicleTypes: string[];
-}): ScenarioGuidance[] {
+export function findMatchingScenarios(input: ScenarioMatchInput): ScenarioGuidance[] {
   const matches: ScenarioGuidance[] = [];
 
-  // Always check special cases first
   if (input.suspectedHitAndRun) {
-    matches.push(SCENARIOS.find(s => s.id === 'hit_and_run')!);
+    const s = scenarioById('hit_and_run');
+    if (s) matches.push(s);
   }
   if (input.suspectedDUI) {
-    matches.push(SCENARIOS.find(s => s.id === 'dui_suspected')!);
+    const s = scenarioById('dui_suspected');
+    if (s) matches.push(s);
   }
 
-  // Road type specific
   if (input.roadType === 'highway') {
-    matches.push(SCENARIOS.find(s => s.id === 'highway_accident')!);
-  } else if (input.roadType === 'expressway') {
-    matches.push(SCENARIOS.find(s => s.id === 'expressway_accident')!);
+    const s = scenarioById('highway_accident');
+    if (s) matches.push(s);
+  } else if (input.roadType === 'expressway' || (input.speedLimit ?? 0) > 60) {
+    const s = scenarioById('expressway_accident');
+    if (s) matches.push(s);
   }
 
-  // Vehicle type specific
   if (input.vehicleTypes.includes('pedestrian')) {
-    matches.push(SCENARIOS.find(s => s.id === 'pedestrian_accident')!);
+    const s = scenarioById('pedestrian_accident');
+    if (s) matches.push(s);
   } else if (input.vehicleTypes.includes('motorcycle') && input.vehicleTypes.includes('car')) {
-    matches.push(SCENARIOS.find(s => s.id === 'motorcycle_vs_car')!);
+    const s = scenarioById('motorcycle_vs_car');
+    if (s) matches.push(s);
   }
 
-  // Injury + dispute
+  if (input.collisionType === 'rear_end') {
+    const s = scenarioById('rear_end_collision');
+    if (s) matches.push(s);
+  } else if (input.collisionType === 'sideswipe') {
+    const s = scenarioById('lane_change_sideswipe');
+    if (s) matches.push(s);
+  } else if (input.collisionType === 'intersection' || input.hasTrafficSignal) {
+    const s = scenarioById('intersection_collision');
+    if (s) matches.push(s);
+  }
+
   if (input.hasInjuries && input.hasDispute) {
-    matches.push(SCENARIOS.find(s => s.id === 'a2_dispute')!);
-  } else if (input.hasInjuries && !input.hasDispute) {
-    matches.push(SCENARIOS.find(s => s.id === 'a2_both_agree_move')!);
+    const s = scenarioById('a2_dispute');
+    if (s) matches.push(s);
+  } else if (input.hasInjuries && input.bothPartiesAgreeToMove === true && !input.hasDispute) {
+    const s = scenarioById('a2_both_agree_move');
+    if (s) matches.push(s);
+  } else if (input.hasInjuries && input.bothPartiesAgreeToMove === false) {
+    const s = scenarioById('a2_dispute');
+    if (s) matches.push(s);
   }
 
-  // A3 scenarios
   if (!input.hasInjuries && !input.hasDeaths) {
-    if (input.vehicleCanDrive) {
-      matches.push(SCENARIOS.find(s => s.id === 'a3_minor_scratch')!);
-    } else {
-      matches.push(SCENARIOS.find(s => s.id === 'a3_vehicle_immobile')!);
-    }
+    const s = scenarioById(input.vehicleCanDrive ? 'a3_minor_scratch' : 'a3_vehicle_immobile');
+    if (s) matches.push(s);
   }
 
-  // Remove duplicates and nulls
-  return [...new Map(matches.filter(Boolean).map(s => [s.id, s])).values()];
+  return [...new Map(matches.map(s => [s.id, s])).values()];
 }

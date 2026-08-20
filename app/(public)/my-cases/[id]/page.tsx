@@ -11,11 +11,13 @@ import { LawReferenceBadge } from '@/components/shared/law-reference-badge';
 import { DisclaimerFooter } from '@/components/shared/disclaimer-footer';
 import { ScenarioGuidanceCard } from '@/components/shared/scenario-guidance-card';
 import { getCase, type CaseRecord } from '@/lib/cases/store';
+import type { LawReference } from '@/lib/rules-engine/types';
 import { listEvidenceByCase, type StoredEvidence } from '@/lib/evidence/storage';
 import { calculateDeadlines } from '@/lib/rules-engine/deadlines';
 import { findMatchingScenarios } from '@/lib/rules-engine/scenarios';
-import { DOCUMENT_TEMPLATES } from '@/lib/templates/all-templates';
+import { listAvailableTemplates } from '@/lib/templates/availability';
 import { isGeneratorAvailable } from '@/lib/templates/generators';
+import { caseToSessionPayload } from '@/lib/cases/session-payload';
 
 interface Props {
   params: Promise<{ id: string }>;
@@ -47,45 +49,11 @@ export default function GuestCaseDetailPage({ params }: Props) {
       // CaseRecord stores parties/witnesses nested, but the document page
       // expects flat fields (otherPartyName, witnessName, etc.) — normalize here.
       if (result) {
-        const otherParty = result.parties.find(p => p.role === 'other');
-        const witness = result.witnesses[0];
-
-        const sessionPayload = {
-          // Scene data fields
-          caseId: result.id,
-          accidentDate: result.accidentDate,
-          roadType: result.roadType,
-          speedLimit: result.speedLimit,
-          weather: result.weather,
-          locationText: result.locationText,
-          // Severity / risk flags
-          hasDeaths: result.severity === 'A1_fatal',
-          hasInjuries: result.severity === 'A2_injury',
-          hasFire: !!result.riskFlags?.hasFire,
-          hasHazmat: !!result.riskFlags?.hasHazmat,
-          suspectedDUI: !!result.riskFlags?.suspectedDUI,
-          suspectedHitAndRun: !!result.riskFlags?.suspectedHitAndRun,
-          // Vehicle move
-          vehicleCanDrive: result.canMoveVehicle ?? true,
-          bothPartiesAgreeToMove: true,
-          hasDispute: false,
-          // Evidence flags
-          vehicleTypes: result.vehicleTypes,
-          hasTrafficSignal: result.hasTrafficSignal,
-          hasSurveillance: result.hasSurveillance,
-          hasDashcam: result.hasDashcam,
-          hasSkidMarks: result.hasSkidMarks,
-          // Flattened parties + witnesses (the critical fix)
-          otherPartyName: otherParty?.name,
-          otherPartyPlate: otherParty?.plate,
-          otherPartyPhone: otherParty?.phone,
-          otherPartyInsurance: otherParty?.insurance,
-          witnessName: witness?.name,
-          witnessPhone: witness?.phone,
-        };
-
         try {
-          sessionStorage.setItem('accident_expert_scene_data', JSON.stringify(sessionPayload));
+          sessionStorage.setItem(
+            'accident_expert_scene_data',
+            JSON.stringify(caseToSessionPayload(result)),
+          );
         } catch { /* ignore */ }
       }
     }
@@ -112,18 +80,24 @@ export default function GuestCaseDetailPage({ params }: Props) {
     return findMatchingScenarios({
       severity: caseData.severity,
       roadType: caseData.roadType ?? undefined,
+      speedLimit: caseData.speedLimit ?? undefined,
       hasInjuries: caseData.severity === 'A2_injury',
       hasDeaths: caseData.severity === 'A1_fatal',
-      vehicleCanDrive: caseData.canMoveVehicle ?? true,
+      vehicleCanDrive: caseData.vehicleCanDrive ?? !!caseData.riskFlags?.vehicleCanDrive,
       suspectedHitAndRun: !!caseData.riskFlags?.suspectedHitAndRun,
       suspectedDUI: !!caseData.riskFlags?.suspectedDUI,
-      hasDispute: false,
+      hasDispute: caseData.hasDispute ?? !!caseData.riskFlags?.hasDispute,
+      bothPartiesAgreeToMove: caseData.bothPartiesAgreeToMove ?? !!caseData.riskFlags?.bothPartiesAgreeToMove,
+      hasTrafficSignal: caseData.hasTrafficSignal,
       vehicleTypes: caseData.vehicleTypes || ['car', 'car'],
+      collisionType: caseData.collisionType ?? undefined,
     });
   }, [caseData]);
 
-  const triageResult = caseData?.triageResult as any;
-  const availableDocuments = DOCUMENT_TEMPLATES.filter(t => t.priority === 'P0' || t.priority === 'P1');
+  const triageResult = caseData?.triageResult as { escalateToHuman?: boolean; escalateReason?: string; explanation?: string; riskLevel?: string; lawReferences?: LawReference[] } | undefined;
+  const availableDocuments = listAvailableTemplates({
+    escalateToHuman: !!triageResult?.escalateToHuman,
+  });
 
   if (loading) {
     return (
@@ -180,7 +154,7 @@ export default function GuestCaseDetailPage({ params }: Props) {
                   {triageResult.riskLevel && <RiskBadge level={triageResult.riskLevel} />}
                 </div>
                 <p className="text-base text-muted-foreground">{triageResult.explanation}</p>
-                {triageResult.lawReferences?.map((ref: any, i: number) => (
+                {triageResult.lawReferences?.map((ref, i) => (
                   <LawReferenceBadge key={i} reference={ref} />
                 ))}
               </CardContent>

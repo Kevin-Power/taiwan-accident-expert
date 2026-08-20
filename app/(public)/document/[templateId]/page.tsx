@@ -7,7 +7,10 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { DisclaimerFooter } from '@/components/shared/disclaimer-footer';
 import { generateDocument, isGeneratorAvailable, type GeneratorInput } from '@/lib/templates/generators';
+import { isSettlementRestrictedTemplate } from '@/lib/templates/availability';
+import { caseToSessionPayload } from '@/lib/cases/session-payload';
 import type { GeneratedDocument } from '@/lib/templates/types';
+import type { SceneSessionPayload } from '@/lib/cases/session-payload';
 
 interface Props {
   params: Promise<{ templateId: string }>;
@@ -19,70 +22,41 @@ export default function DocumentPreviewPage({ params }: Props) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    // Read scene data from sessionStorage
-    let raw = sessionStorage.getItem('accident_expert_scene_data');
+    async function load() {
+      let sceneData: SceneSessionPayload | null = null;
 
-    // Fallback: if sessionStorage is empty, try loading the most recent case from localStorage.
-    // CaseRecord stores parties/witnesses nested — flatten to the shape the generator expects.
-    if (!raw) {
       try {
-        const localCases = localStorage.getItem('accident_expert_local_cases');
-        if (localCases) {
-          const cases = JSON.parse(localCases);
-          if (Array.isArray(cases) && cases.length > 0) {
-            const latest = cases[0]; // sorted by most recent
-            const otherParty = Array.isArray(latest.parties)
-              ? latest.parties.find((p: { role: string }) => p.role === 'other')
-              : undefined;
-            const witness = Array.isArray(latest.witnesses) ? latest.witnesses[0] : undefined;
-            raw = JSON.stringify({
-              caseId: latest.id,
-              accidentDate: latest.accidentDate,
-              roadType: latest.roadType,
-              speedLimit: latest.speedLimit,
-              weather: latest.weather,
-              locationText: latest.locationText,
-              hasDeaths: latest.severity === 'A1_fatal',
-              hasInjuries: latest.severity === 'A2_injury',
-              hasFire: !!latest.riskFlags?.hasFire,
-              hasHazmat: !!latest.riskFlags?.hasHazmat,
-              suspectedDUI: !!latest.riskFlags?.suspectedDUI,
-              suspectedHitAndRun: !!latest.riskFlags?.suspectedHitAndRun,
-              vehicleCanDrive: latest.canMoveVehicle ?? true,
-              bothPartiesAgreeToMove: true,
-              hasDispute: false,
-              vehicleTypes: latest.vehicleTypes,
-              hasTrafficSignal: latest.hasTrafficSignal,
-              hasSurveillance: latest.hasSurveillance,
-              hasDashcam: latest.hasDashcam,
-              hasSkidMarks: latest.hasSkidMarks,
-              otherPartyName: otherParty?.name,
-              otherPartyPlate: otherParty?.plate,
-              otherPartyPhone: otherParty?.phone,
-              otherPartyInsurance: otherParty?.insurance,
-              witnessName: witness?.name,
-              witnessPhone: witness?.phone,
-            });
-          }
-        }
+        const raw = sessionStorage.getItem('accident_expert_scene_data');
+        if (raw) sceneData = JSON.parse(raw) as SceneSessionPayload;
       } catch {
-        // ignore localStorage errors
+        // ignore
       }
-    }
 
-    if (!raw) {
-      setError('找不到案件資料。請先完成事故精靈流程，或從「我的案件」頁面開啟案件後再生成文件。');
-      return;
-    }
+      if (!sceneData) {
+        try {
+          const localCases = localStorage.getItem('accident_expert_local_cases');
+          if (localCases) {
+            const cases = JSON.parse(localCases);
+            if (Array.isArray(cases) && cases.length > 0) {
+              sceneData = caseToSessionPayload(cases[0]);
+            }
+          }
+        } catch {
+          // ignore
+        }
+      }
 
-    try {
-      const sceneData = JSON.parse(raw);
+      if (!sceneData) {
+        setError('找不到案件資料。請先完成事故精靈流程，或從「我的案件」頁面開啟案件後再生成文件。');
+        return;
+      }
+
       const input: GeneratorInput = {
         caseId: sceneData.caseId || `ACC-${Date.now()}`,
         accidentDate: sceneData.accidentDate ? new Date(sceneData.accidentDate) : new Date(),
-        roadType: sceneData.roadType,
-        speedLimit: sceneData.speedLimit,
-        weather: sceneData.weather,
+        roadType: sceneData.roadType ?? undefined,
+        speedLimit: sceneData.speedLimit ?? undefined,
+        weather: sceneData.weather ?? undefined,
         hasDeaths: sceneData.hasDeaths,
         hasInjuries: sceneData.hasInjuries,
         hasFire: sceneData.hasFire,
@@ -103,19 +77,29 @@ export default function DocumentPreviewPage({ params }: Props) {
         otherPartyInsurance: sceneData.otherPartyInsurance,
         witnessName: sceneData.witnessName,
         witnessPhone: sceneData.witnessPhone,
-        locationText: sceneData.locationText,
+        locationText: sceneData.locationText ?? undefined,
+        escalateToHuman: sceneData.escalateToHuman,
       };
+
+      if (isSettlementRestrictedTemplate(templateId) && input.escalateToHuman) {
+        setError('高風險案件不提供調解或和解文件。請諮詢律師或法律扶助基金會（412-8518）。');
+        return;
+      }
 
       if (!isGeneratorAvailable(templateId)) {
         setError(`此文件類型尚未實作生成器：${templateId}`);
         return;
       }
 
-      const generated = generateDocument(templateId, input);
-      setDoc(generated);
-    } catch (e) {
-      setError('資料解析錯誤：' + (e instanceof Error ? e.message : String(e)));
+      try {
+        const generated = generateDocument(templateId, input);
+        setDoc(generated);
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e));
+      }
     }
+
+    load();
   }, [templateId]);
 
   const handlePrint = () => {

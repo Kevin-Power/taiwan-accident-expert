@@ -42,6 +42,7 @@ const SPEED_LIMIT_OPTIONS = [
   { value: 40, label: '40 km/h' },
   { value: 30, label: '30 km/h' },
   { value: 20, label: '20 km/h' },
+  { value: 10, label: '10 km/h（壅塞）' },
 ];
 
 const SAFETY_ITEMS = [

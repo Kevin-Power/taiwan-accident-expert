@@ -21,6 +21,8 @@ describe('triageAccident', () => {
     expect(result.severity).toBe('A2_injury');
     expect(result.riskLevel).toBe('high');
     expect(result.escalateToHuman).toBe(true);
+    expect(result.escalateReason).toBeDefined();
+    expect(result.escalateReason).toContain('A2');
   });
 
   it('classifies A1 for fatal accidents', () => {
@@ -59,14 +61,18 @@ describe('triageAccident', () => {
     expect(result.riskFlags).toContain('fire');
   });
 
-  it('flags minor involvement', () => {
+  it('flags and escalates minor involvement', () => {
     const result = triageAccident({ ...baseInput, hasMinor: true });
     expect(result.riskFlags).toContain('minor');
+    expect(result.escalateToHuman).toBe(true);
+    expect(result.escalateReason).toContain('未成年');
   });
 
-  it('flags foreign national involvement', () => {
+  it('flags and escalates foreign national involvement', () => {
     const result = triageAccident({ ...baseInput, hasForeignNational: true });
     expect(result.riskFlags).toContain('foreign_national');
+    expect(result.escalateToHuman).toBe(true);
+    expect(result.escalateReason).toContain('外籍');
   });
 
   it('includes law references', () => {

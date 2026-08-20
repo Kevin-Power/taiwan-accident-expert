@@ -46,10 +46,14 @@ export function triageAccident(input: TriageInput): TriageResult {
     riskLevel = 'low';
   }
 
-  // Determine escalation
-  const escalateToHuman = riskLevel === 'critical' || severity === 'A2_injury';
+  // Determine escalation — A1/A2, critical flags, and vulnerable parties
+  const escalateToHuman =
+    riskLevel === 'critical' ||
+    severity === 'A2_injury' ||
+    input.hasMinor ||
+    input.hasForeignNational;
 
-  // Build escalate reason for critical/fatal cases
+  // Build escalate reason whenever we escalate (UI previously showed an empty box for plain A2)
   let escalateReason: string | undefined;
   if (severity === 'A1_fatal') {
     escalateReason = '事故造成人員死亡（A1），依法須通報警察機關並涉及刑事責任，請立即聯繫律師或法律扶助。';
@@ -64,6 +68,12 @@ export function triageAccident(input: TriageInput): TriageResult {
       .filter((f) => flagLabels[f])
       .map((f) => flagLabels[f]);
     escalateReason = `高風險情況：${reasons.join('、')}，建議立即諮詢專業人員。`;
+  } else if (severity === 'A2_injury') {
+    escalateReason = '事故造成人員受傷（A2），涉及刑事傷害及民事損害賠償風險，建議儘速蒐證並諮詢律師或法律扶助基金會（412-8518）。';
+  } else if (input.hasMinor) {
+    escalateReason = '案件涉及未成年人，法定代理人與保護程序較複雜，建議諮詢律師或法律扶助。';
+  } else if (input.hasForeignNational) {
+    escalateReason = '案件涉及外籍人士，可能需要通譯與領事協助，建議諮詢律師或法律扶助。';
   }
 
   // Build explanation

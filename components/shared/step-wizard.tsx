@@ -3,6 +3,7 @@
 import { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Progress } from '@/components/ui/progress';
+import { LEGAL_DISCLAIMER } from '@/lib/rules-engine/constants';
 
 interface StepWizardProps {
   currentStep: number;
@@ -44,6 +45,9 @@ export function StepWizard({
       </div>
 
       <div className="sticky bottom-0 bg-background border-t">
+        <p className="max-w-lg mx-auto w-full px-5 pt-2 text-[11px] leading-snug text-muted-foreground">
+          {LEGAL_DISCLAIMER.text}
+        </p>
         <div className="max-w-lg mx-auto w-full px-5 py-4 flex gap-3">
           {showBack && currentStep > 1 && onBack && (
             <Button variant="outline" onClick={onBack} className="flex-1 h-14 text-lg">

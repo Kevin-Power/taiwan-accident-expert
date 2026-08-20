@@ -56,4 +56,19 @@ describe('generateEvidenceChecklist', () => {
       expect(result.items[i].priority).toBeGreaterThanOrEqual(result.items[i - 1].priority);
     }
   });
+
+  it('adds road-water item in rain', () => {
+    const result = generateEvidenceChecklist({ ...baseInput, weather: 'rain' });
+    expect(result.items.some(i => i.description.includes('積水'))).toBe(true);
+  });
+
+  it('adds lighting item at night', () => {
+    const result = generateEvidenceChecklist({ ...baseInput, isNight: true });
+    expect(result.items.some(i => i.description.includes('照明'))).toBe(true);
+  });
+
+  it('adds dashcam backup as a checklist item', () => {
+    const result = generateEvidenceChecklist(baseInput);
+    expect(result.items.some(i => i.description.includes('行車記錄器'))).toBe(true);
+  });
 });
